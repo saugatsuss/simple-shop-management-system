@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: shop-backend
+    plan: standard
+    runtime: python
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && alembic upgrade head && gunicorn app.main:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT
+    envVars:
+      - key: DATABASE_URL
+        scope: build,runtime
+      - key: SECRET_KEY
+        scope: runtime
+        secure: true
+      - key: COOKIE_DOMAIN
+        scope: runtime
+      - key: FRONTEND_ORIGIN
+        scope: runtime
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: 15
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: 7
+      - key: DEBUG
+        value: "false"
+    databases:
+      - name: postgres
+        version: 15
+        plan: standard
+    healthCheck:
+      path: /health
+
+  - type: static_site
+    name: shop-frontend
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://shop-backend.onrender.com
+
+  - type: private_service
+    name: shop-migrate
+    plan: starter
+    runtime: python
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && alembic upgrade head
+    envVars:
+      - key: DATABASE_URL
+        scope: runtime
